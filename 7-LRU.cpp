@@ -91,7 +91,7 @@ int main()
 
             if (!firstAnswer)
                 cout << " ";
-            cout << answer;
+            cout << answer << endl;
             firstAnswer = false;
         }
     }

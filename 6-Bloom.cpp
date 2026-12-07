@@ -63,6 +63,7 @@ class HashTable
 {
 private:
     vector<string> keys;
+    vector<string> values;
     vector<bool> used;
     bool doubleHashing;
     long long probeCount;
@@ -94,12 +95,13 @@ public:
     HashTable(int size, bool useDoubleHashing)
     {
         keys.resize(size);
+        values.resize(size);
         used.assign(size, false);
         doubleHashing = useDoubleHashing;
         probeCount = 0;
     }
 
-    bool insert(const string &key)
+    bool insert(const string &key, const string &value)
     {
         int start = hashOne(key);
         int step = getStep(key);
@@ -112,6 +114,7 @@ public:
             if (!used[index])
             {
                 keys[index] = key;
+                values[index] = value;
                 used[index] = true;
                 return true;
             }
@@ -152,10 +155,30 @@ public:
     {
         probeCount = 0;
     }
+    
+    bool find(const string &key, string &outValue)
+	{
+    	int start = hashOne(key);
+    	int step = getStep(key);
+
+    	for (int i = 0; i < (int)keys.size(); i++){
+    	
+        	int index = (start + i * step) % keys.size();
+        	probeCount++;
+	
+        	if (!used[index])
+        	    return false;
+	
+        	if (keys[index] == key)
+        	{
+        	    outValue = values[index];
+        	    return true;
+        	}
+    	}
+    	return false;
+	}
 };
 
-// Хеш-таблица сначала проверяет фильтр Блума.
-// Если фильтр говорит, что элемента точно нет, поиск в таблице не запускается.
 class BloomHashTable
 {
 private:
@@ -169,9 +192,9 @@ public:
     {
     }
 
-    bool insert(const string &key)
+    bool insert(const string &key, const string &value)
     {
-        bool result = table.insert(key);
+        bool result = table.insert(key, value);
         if (result)
             filter.add(key);
         return result;
@@ -202,6 +225,15 @@ public:
     {
         return rejectedByBloom;
     }
+    bool find(const string &key, string &outValue)
+	{
+    	if (!filter.mightContain(key))
+    	{
+    	    rejectedByBloom++;
+    	    return false;
+    	}
+    	return table.find(key, outValue);
+	}
 };
 
 void testOneMethod(bool doubleHashing)
@@ -211,7 +243,7 @@ void testOneMethod(bool doubleHashing)
     HashTable table(tableSize, doubleHashing);
 
     for (int i = 0; i < count; i++)
-        table.insert("key_" + to_string(i));
+        table.insert("key_" + to_string(i), "");
 
     long long insertProbes = table.getProbeCount();
     table.resetProbeCount();
@@ -247,7 +279,7 @@ void runExperiment()
     const int count = 4000;
 
     for (int i = 0; i < count; i++)
-        table.insert("key_" + to_string(i));
+        table.insert("key_" + to_string(i), "");
 
     int falsePositive = 0;
     for (int i = 0; i < count; i++)
@@ -293,11 +325,11 @@ int main(int argc, char *argv[])
         if (operation == "EXIT")
             break;
 
-        string key;
+        string key, value;
         if (operation == "ADD")
         {
-            cin >> key;
-            if (table.insert(key))
+            cin >> key >> value;
+            if (table.insert(key, value))
                 cout << "OK" << endl;
             else
                 cout << "EXISTS OR TABLE IS FULL" << endl;
@@ -305,8 +337,8 @@ int main(int argc, char *argv[])
         else if (operation == "FIND")
         {
             cin >> key;
-            if (table.contains(key))
-                cout << "YES" << endl;
+            if (table.find(key,value))
+                cout << "YES: "+value << endl;
             else
                 cout << "NO" << endl;
         }
